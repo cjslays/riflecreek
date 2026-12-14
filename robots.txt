@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.riflecreekgc.com/sitemap.xml
