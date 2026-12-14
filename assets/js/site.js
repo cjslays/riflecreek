@@ -257,149 +257,71 @@
     renderHole(false);
   }
 
-  /* ---------- Round-cost calculator ---------- */
-  var calc = d.getElementById('calc');
+  /* ---------- Residency: one switch, remembered, shared by calculator / daily rates / memberships ---------- */
+  var RES_KEY = 'rcgc-residency';
+  function getRes() { return store(RES_KEY) === 'r' ? 'r' : 'nr'; }
+  function applyRes(res, announce) {
+    store(RES_KEY, res);
+    d.querySelectorAll('input[data-res]').forEach(function (i) { i.checked = i.value === res; });
+    d.querySelectorAll('[data-res-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-res-panel') !== res; });
+    d.querySelectorAll('.bagtag [data-for]').forEach(function (li) { li.classList.toggle('mine', li.getAttribute('data-for') === res); });
+    if (calcUpdate) calcUpdate(announce);
+  }
+  d.addEventListener('change', function (e) { if (e.target.matches('input[data-res]')) applyRes(e.target.value, true); });
+
+  /* ---------- Round-cost calculator (prices come from the page's own JSON) ---------- */
+  var calc = d.getElementById('calc'), calcUpdate = null;
   if (calc) {
-    var P = { spring: { wk: [64, 39], we: [69, 44] }, summer: { wk: [69, 44], we: [79, 54] }, fall: { wk: [64, 39], we: [69, 44] } };
-    var NAMES = { spring: 'spring', summer: 'summer', fall: 'fall', wk: 'Monday–Thursday', we: 'Friday–Sunday' };
+    var P = JSON.parse(d.getElementById('rate-data').textContent);
+    var NAMES = { spring: 'spring', summer: 'summer', fall: 'fall', wk: 'Monday–Thursday', we: 'Friday–Sunday',
+                  '18r': '18 holes riding', '18w': '18 holes walking', '9r': '9 holes riding', '9w': '9 holes walking' };
     var m = new Date().getMonth();
-    var def = m >= 9 ? 'fall' : (m >= 4 && m <= 8 ? 'summer' : 'spring');
+    var def = (m >= 4 && m <= 8) ? 'summer' : (m === 9 ? 'fall' : 'spring');  // off-season shows the coming spring
     var sIn = calc.querySelector('input[name=season][value=' + def + ']'); if (sIn) sIn.checked = true;
-    var flip = calc.querySelector('.flip'), sum = calc.querySelector('.calc-sum');
-    function upd(anim) {
-      var s = calc.querySelector('input[name=season]:checked').value, dd = calc.querySelector('input[name=days]:checked').value, h = calc.querySelector('input[name=holes]:checked').value;
-      var price = P[s][dd][h === '18' ? 0 : 1];
+    var flip = calc.querySelector('.flip'), sum = calc.querySelector('.calc-sum'), other = calc.querySelector('.calc-other');
+    var val = function (n) { return calc.querySelector('input[name=' + n + ']:checked').value; };
+    calcUpdate = function (anim) {
+      var res = getRes(), s = val('season'), dd = val('days'), h = val('holes'), mo = val('mode'), key = h + mo;
+      var price = P[res][s][dd][key], alt = P[res === 'r' ? 'nr' : 'r'][s][dd][key];
       flip.innerHTML = ('$' + price).split('').map(function (c) { return '<span>' + c + '</span>'; }).join('');
       flip.classList.remove('go'); if (anim && motionOK()) { void flip.offsetWidth; flip.classList.add('go'); }
-      sum.textContent = h + ' holes with a cart, ' + NAMES[dd] + ' in the ' + NAMES[s] + ': $' + price + ' per player.';
-    }
-    calc.addEventListener('change', function () { upd(true); });
-    upd(false);
+      sum.textContent = NAMES[key] + ', ' + NAMES[dd] + ' in the ' + NAMES[s] + ', ' + (res === 'r' ? 'Rifle resident' : 'non-resident') + ' rate: $' + price + ' per player.';
+      other.textContent = (res === 'r' ? 'Non-resident rate: $' : 'Rifle resident (81650) rate: $') + alt;
+    };
+    calc.addEventListener('change', function (e) { if (!e.target.matches('input[data-res]')) calcUpdate(true); });
+  }
+  applyRes(getRes(), false);
+
+  /* ---------- Hole-by-hole rail: tracks which "hole" (section) of the home page you're on ---------- */
+  var rail = d.querySelector('.round-rail');
+  if (rail && 'IntersectionObserver' in w) {
+    var links = [].slice.call(rail.querySelectorAll('a[href^="#"]'));
+    var secs = links.map(function (a) { return d.getElementById(a.getAttribute('href').slice(1)); }).filter(Boolean);
+    var vis = {};
+    var rio = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { vis[en.target.id] = en.isIntersecting ? en.intersectionRatio : 0; });
+      var best = null, bv = 0;
+      secs.forEach(function (s) { if ((vis[s.id] || 0) > bv) { bv = vis[s.id]; best = s.id; } });
+      if (!best) return;
+      links.forEach(function (a, i) {
+        var on = a.getAttribute('href') === '#' + best;
+        if (on) { a.setAttribute('aria-current', 'location'); rail.style.setProperty('--prog', (i / (links.length - 1)).toFixed(3)); }
+        else a.removeAttribute('aria-current');
+      });
+    }, { threshold: [0, 0.15, 0.3, 0.5, 0.7] });
+    secs.forEach(function (s) { rio.observe(s); });
   }
 
-  /* ---------- Putting challenge ---------- */
-  var pg = d.getElementById('putt');
-  if (pg) (function () {
-    var cv = pg.querySelector('canvas'), cx = cv.getContext('2d');
-    var W = cv.width, H = cv.height, PX = 14;                         // 14 px per foot
-    var GC = { x: W / 2, y: H / 2, rx: W / 2 - 18, ry: H / 2 - 16 };
-    var aimIn = pg.querySelector('#putt-aim'), powIn = pg.querySelector('#putt-power');
-    var aimOut = pg.querySelector('output[for=putt-aim]'), powOut = pg.querySelector('output[for=putt-power]');
-    var status = pg.querySelector('.putt-status'), hudDist = pg.querySelector('.hud-dist'), hudBreak = pg.querySelector('.hud-break');
-    var strokesEl = pg.querySelector('.s-strokes'), holedEl = pg.querySelector('.s-holed'), avgEl = pg.querySelector('.s-avg');
-    var puttBtn = pg.querySelector('.putt-go'), newBtn = pg.querySelector('.putt-new');
-    var ball, last, cupP, slope, rolling = false, strokes = 0, trail = [], parts = [], lipped = false;
-    var stats = { holed: 0, total: 0 };
-    try { var sv = JSON.parse(localStorage.getItem('rcgc-putt') || 'null'); if (sv && sv.holed >= 0) stats = sv; } catch (e) {}
-    function saveStats() { try { localStorage.setItem('rcgc-putt', JSON.stringify(stats)); } catch (e) {} }
-    function rnd(a, b) { return a + Math.random() * (b - a); }
-    function onGreen(p) { var dx = (p.x - GC.x) / (GC.rx - 8), dy = (p.y - GC.y) / (GC.ry - 8); return dx * dx + dy * dy <= 1; }
-    function feet(a, b) { return Math.hypot(a.x - b.x, a.y - b.y) / PX; }
-    function fmtFt(f) { return f < 1 ? Math.max(1, Math.round(f * 12)) + ' inches' : (Math.round(f * 10) / 10).toFixed(f < 10 ? 1 : 0) + ' feet'; }
-    function baseAngle() { return Math.atan2(cupP.y - ball.y, cupP.x - ball.x); }
-    function newHole() {
-      cupP = { x: rnd(W * 0.66, W * 0.82), y: rnd(H * 0.32, H * 0.68) };
-      do { ball = { x: rnd(W * 0.14, W * 0.42), y: rnd(H * 0.25, H * 0.75) }; } while (!onGreen(ball));
-      slope = rnd(-1.6, 1.6); strokes = 0; trail = []; rolling = false; lipped = false;
-      var dist = feet(ball, cupP);
-      aimIn.value = 0; powIn.value = 50; syncOut();
-      var brk = Math.abs(slope) < 0.35 ? 'Flat putt' : (slope > 0 ? 'Breaks right' : 'Breaks left') + (Math.abs(slope) > 1.1 ? ' (a lot)' : ' (a little)');
-      hudBreak.textContent = brk;
-      say('New putt: ' + fmtFt(dist) + ' to the cup. ' + brk + '. Aim and set your power, then putt.');
-      updScore(); draw();
-    }
-    function syncOut() {
-      aimOut.textContent = (+aimIn.value === 0 ? 'At the cup' : Math.abs(aimIn.value) + '° ' + (aimIn.value > 0 ? 'right' : 'left'));
-      powOut.textContent = powIn.value + ' (≈' + Math.round(powIn.value * 0.6) + ' ft)';
-      aimIn.setAttribute('aria-valuetext', aimOut.textContent); powIn.setAttribute('aria-valuetext', powOut.textContent);
-      if (ball) hudDist.textContent = fmtFt(feet(ball, cupP)) + ' to the cup';
-    }
-    function say(t) { status.textContent = t; }
-    function updScore() { strokesEl.textContent = strokes; holedEl.textContent = stats.holed; avgEl.textContent = stats.holed ? (stats.total / stats.holed).toFixed(1) : '–'; }
-    function draw() {
-      cx.clearRect(0, 0, W, H);
-      cx.fillStyle = '#2c6b3b'; cx.fillRect(0, 0, W, H);                     // rough
-      cx.save(); cx.beginPath(); cx.ellipse(GC.x, GC.y, GC.rx + 12, GC.ry + 12, 0, 0, 7); cx.fillStyle = '#3f8a48'; cx.fill(); // fringe
-      cx.beginPath(); cx.ellipse(GC.x, GC.y, GC.rx, GC.ry, 0, 0, 7); cx.fillStyle = '#5daa58'; cx.fill(); cx.clip();
-      for (var i = 0; i < W; i += 56) { cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(i, 0, 28, H); }  // mowing stripes
-      cx.restore();
-      // slope arrows
-      if (Math.abs(slope) >= 0.35) { cx.save(); cx.strokeStyle = 'rgba(255,255,255,.22)'; cx.lineWidth = 2;
-        for (var ax = 140; ax < W - 100; ax += 170) { var ay = H / 2, dy = slope > 0 ? 1 : -1; cx.beginPath(); cx.moveTo(ax, ay - 18 * dy); cx.lineTo(ax, ay + 18 * dy); cx.lineTo(ax - 7, ay + 10 * dy); cx.moveTo(ax, ay + 18 * dy); cx.lineTo(ax + 7, ay + 10 * dy); cx.stroke(); }
-        cx.restore(); }
-      // trail
-      if (trail.length > 1) { cx.save(); cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.setLineDash([3, 6]); cx.lineWidth = 2; cx.beginPath(); cx.moveTo(trail[0].x, trail[0].y); trail.forEach(function (p) { cx.lineTo(p.x, p.y); }); cx.stroke(); cx.restore(); }
-      // cup + flag
-      cx.beginPath(); cx.arc(cupP.x, cupP.y, 9, 0, 7); cx.fillStyle = '#0d1f15'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#e8efe8'; cx.stroke();
-      cx.save(); cx.strokeStyle = '#f4f4f4'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(cupP.x, cupP.y); cx.lineTo(cupP.x + 26, cupP.y - 46); cx.stroke();
-      cx.fillStyle = '#f2c230'; cx.beginPath(); cx.moveTo(cupP.x + 26, cupP.y - 46); cx.lineTo(cupP.x + 50, cupP.y - 40); cx.lineTo(cupP.x + 22, cupP.y - 30); cx.closePath(); cx.fill(); cx.restore();
-      // aim guide
-      if (!rolling && ball) {
-        var a = baseAngle() + aimIn.value * Math.PI / 180, len = 30 + powIn.value * 2.2;
-        cx.save(); cx.strokeStyle = 'rgba(242,194,48,.95)'; cx.lineWidth = 3; cx.setLineDash([8, 7]); cx.beginPath(); cx.moveTo(ball.x, ball.y); cx.lineTo(ball.x + Math.cos(a) * len, ball.y + Math.sin(a) * len); cx.stroke();
-        cx.setLineDash([]); cx.translate(ball.x + Math.cos(a) * len, ball.y + Math.sin(a) * len); cx.rotate(a); cx.fillStyle = '#f2c230'; cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-6, -7); cx.lineTo(-6, 7); cx.fill(); cx.restore();
-      }
-      // ball
-      if (ball && !ball.inCup) { cx.beginPath(); cx.ellipse(ball.x + 2, ball.y + 3, 7, 5, 0, 0, 7); cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fill();
-        var g = cx.createRadialGradient(ball.x - 2, ball.y - 2, 1, ball.x, ball.y, 7); g.addColorStop(0, '#fff'); g.addColorStop(1, '#d5dcd6');
-        cx.beginPath(); cx.arc(ball.x, ball.y, 7, 0, 7); cx.fillStyle = g; cx.fill(); }
-      parts.forEach(function (p) { cx.globalAlpha = Math.max(0, p.l); cx.fillStyle = p.c; cx.fillRect(p.x, p.y, 5, 5); }); cx.globalAlpha = 1;
-    }
-    function burst() { for (var i = 0; i < 46; i++) parts.push({ x: cupP.x, y: cupP.y, vx: rnd(-4, 4), vy: rnd(-6, -1), l: 1, c: i % 2 ? '#f2c230' : '#ffffff' }); }
-    function animParts() { if (!parts.length) return; parts.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.l -= 0.02; }); parts = parts.filter(function (p) { return p.l > 0; }); draw(); requestAnimationFrame(animParts); }
-    function putt() {
-      if (rolling || !ball || ball.inCup) return;
-      strokes++; last = { x: ball.x, y: ball.y }; trail = [{ x: ball.x, y: ball.y }]; lipped = false;
-      var a = baseAngle() + aimIn.value * Math.PI / 180, D = powIn.value / 100 * 60, DEC = 5, v = Math.sqrt(2 * DEC * D);
-      var vx = Math.cos(a) * v, vy = Math.sin(a) * v, dt = 1 / 120, result = null;
-      function stepPhys() {
-        var sp = Math.hypot(vx, vy);
-        if (sp > 0) { var dv = Math.min(sp, DEC * dt); vx -= vx / sp * dv; vy -= vy / sp * dv; }
-        vy += slope * dt;
-        ball.x += vx * dt * PX; ball.y += vy * dt * PX;
-        var dc = feet(ball, cupP); sp = Math.hypot(vx, vy);
-        if (dc < 0.4) { if (sp < 5.2) return 'in'; if (!lipped) { lipped = true; var t = rnd(-0.9, 0.9); var c = Math.cos(t), s = Math.sin(t); var nx = vx * c - vy * s; vy = (vx * s + vy * c) * 0.6; vx = nx * 0.6; } }
-        if (!onGreen(ball)) return 'off';
-        if (sp < 0.12 && Math.abs(slope) < 0.6) return 'stop';
-        if (sp < 0.06) return 'stop';
-        return null;
-      }
-      function finish(res) {
-        rolling = false;
-        if (res === 'in') { ball.inCup = true; stats.holed++; stats.total += strokes; saveStats(); updScore(); if (motionOK()) { burst(); animParts(); }
-          say(strokes === 1 ? 'Drained it! In the hole with one putt. Choose “New putt” to play again.' : 'In the hole in ' + strokes + ' putts. Choose “New putt” to play again.');
-          puttBtn.disabled = true; draw(); return; }
-        if (res === 'off') { ball.x = last.x; ball.y = last.y; trail = []; say('Stroke ' + strokes + ': the ball rolled off the green. Try again from the same spot.'); }
-        else { var dist = feet(ball, cupP); say('Stroke ' + strokes + ': ' + fmtFt(dist) + ' from the cup' + (lipped ? ' after lipping out' : '') + '. Putt again.');
-        }
-        syncOut(); updScore(); draw();
-      }
-      if (!motionOK()) { var guard = 0; while (!(result = stepPhys()) && guard++ < 20000) {} finish(result || 'stop'); return; }
-      rolling = true;
-      (function frame() {
-        for (var i = 0; i < 2; i++) { result = stepPhys(); if (result) break; }
-        trail.push({ x: ball.x, y: ball.y }); draw();
-        if (result) finish(result); else requestAnimationFrame(frame);
-      })();
-    }
-    /* pointer: pull back from the ball like a slingshot */
-    var drag = null;
-    function cvPoint(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
-    cv.addEventListener('pointerdown', function (e) { if (rolling || ball.inCup) return; var p = cvPoint(e); if (Math.hypot(p.x - ball.x, p.y - ball.y) < 60) { drag = p; cv.setPointerCapture(e.pointerId); } });
-    cv.addEventListener('pointermove', function (e) {
-      if (!drag) return; var p = cvPoint(e), dx = ball.x - p.x, dy = ball.y - p.y, len = Math.hypot(dx, dy);
-      if (len < 6) return;
-      var ang = Math.atan2(dy, dx) - baseAngle(); ang = Math.atan2(Math.sin(ang), Math.cos(ang)) * 180 / Math.PI;
-      aimIn.value = Math.max(-45, Math.min(45, Math.round(ang))); powIn.value = Math.max(1, Math.min(100, Math.round(len / 2.4))); syncOut(); draw();
-    });
-    cv.addEventListener('pointerup', function () { if (drag) { drag = null; putt(); } });
-    cv.addEventListener('pointercancel', function () { drag = null; });
-    aimIn.addEventListener('input', function () { syncOut(); draw(); });
-    powIn.addEventListener('input', function () { syncOut(); draw(); });
-    puttBtn.addEventListener('click', putt);
-    newBtn.addEventListener('click', function () { puttBtn.disabled = false; newHole(); });
-    newHole();
-  })();
+  /* ---------- "Tee off" cue: the ball launches, then the page scrolls to the course ---------- */
+  var tee = d.querySelector('.tee-off');
+  if (tee) tee.addEventListener('click', function (e) {
+    var target = d.querySelector(tee.getAttribute('href')); if (!target) return;
+    e.preventDefault();
+    var go = function () { target.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto' }); target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }); };
+    if (!motionOK()) return go();
+    tee.classList.remove('launch'); void tee.offsetWidth; tee.classList.add('launch');
+    setTimeout(go, 520);
+  });
 
   /* ---------- Forms: validate + send to info@riflecreekgc.com ---------- */
   function fieldError(input, msg) {

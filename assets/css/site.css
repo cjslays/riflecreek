@@ -2,6 +2,7 @@
    Layout concept: big landscape photography on a quiet, juniper-tinted paper ground;
    condensed scoreboard numerals for anything golf-numeric; pin-flag yellow as the single loud accent. */
 @font-face{font-family:"Big Shoulders";font-style:normal;font-weight:800;font-display:swap;src:url(../fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Kalam";font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/kalam-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Instrument Sans";font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/instrument-sans-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Instrument Sans";font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/instrument-sans-latin-600-normal.woff2) format("woff2")}
 
@@ -22,6 +23,8 @@
   --on-dark:#e9f0ea;
   /* type */
   --display:"Big Shoulders","Arial Narrow","Roboto Condensed",Impact,sans-serif;
+  --pencil:"Kalam","Segoe Print","Bradley Hand",cursive;
+  --sc-blue:#1d4ed8; --sc-red:#c81e1e; --card:#fbfcf8;
   --body:"Instrument Sans","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
   /* shape + motion */
   --r:18px; --r-sm:10px; --nav-h:72px; --wrap:1240px;
@@ -474,26 +477,6 @@ hr{border:0;border-top:1px solid var(--line);margin:48px 0}
 .ex-note{margin:0;color:var(--muted)}
 .ex-photo{margin:0;border-radius:14px;overflow:hidden;animation:fadeUp .6s var(--ease) both}
 
-/* ---------- putting challenge ---------- */
-.putt{display:grid;gap:22px}
-@media (min-width:1000px){.putt{grid-template-columns:1fr 340px;align-items:start}}
-.putt>*{min-width:0}
-.green-wrap{position:relative;border-radius:calc(var(--r) + 6px);overflow:hidden;background:#2f6f3f;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
-.green-wrap canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
-.green-hud{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
-.green-hud span{background:rgba(6,26,17,.7);color:#fff;border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:600}
-.putt-controls{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:var(--r);padding:22px}
-.putt-controls .field{margin-bottom:16px}
-.putt-controls label{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px;color:#fff}
-.putt-controls output{font-variant-numeric:tabular-nums;color:var(--flag)}
-.putt-controls input[type=range]{width:100%;accent-color:var(--flag);min-height:32px}
-.putt-status{min-height:3.2em;margin:4px 0 14px;color:#e8efe9}
-.putt-score{display:flex;gap:16px;margin-bottom:16px}
-.putt-score div{flex:1;background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}
-.putt-score b{display:block;font-family:var(--display);font-weight:800;font-size:2.2rem;line-height:1;color:var(--flag)}
-.putt-score small{color:#cddbd2;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase}
-.putt-tip{font-size:.88rem;color:#b8c9be;margin:12px 0 0}
-
 /* ---------- gallery ---------- */
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));grid-auto-flow:dense;gap:12px;list-style:none;padding:0;margin:0}
 .gallery li{margin:0}
@@ -635,13 +618,141 @@ dialog[open]{animation:dlgIn .45s var(--spring)}
   .golf-ball,.cup{display:none}
 }
 .no-motion *,.no-motion *::before,.no-motion *::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-.no-motion .golf-ball,.no-motion .cup{display:none}
+.no-motion .golf-ball,.no-motion .cup,.no-motion .rail-ball{display:none}
 .no-motion .home-hero .media img,.no-motion .head-media img{transform:none!important}
 @media (forced-colors:active){
   .btn,.year-links a,.subnav a,.chip label,.hole-opt label{border:2px solid ButtonText}
   .golf-ball,.cup{display:none}
 }
 @media print{
-  .site-header,.golf-ball,.cup,.newsletter,.chrono-bookingbutton,.putt-section{display:none!important}
+  .site-header,.golf-ball,.cup,.newsletter,.chrono-bookingbutton,.round-rail,.tee-off,.hero-pin{display:none!important}
   .home-hero{color:#000;min-height:0;padding:0}.home-hero .media,.home-hero::after{display:none}
 }
+
+/* =====================================================================
+   v3 golf language: tee signs, hole rail, scorecards, bag tags, pin
+   ===================================================================== */
+
+/* mowing stripes on tinted sections */
+.stripes{background-image:repeating-linear-gradient(100deg,rgba(23,100,63,.045) 0 90px,transparent 90px 180px)}
+.section.tint.stripes{background-color:var(--tint)}
+
+/* tee sign: hole plaque used as the eyebrow for each section */
+.tee-sign{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 1rem;font-size:.82rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--fairway)}
+.tee-no,.hero-tee .tee-no{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--ink);color:#fff;font-family:var(--display);font-weight:800;font-size:1.35rem;letter-spacing:0;box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--ink)}
+.tee-meta{white-space:nowrap;padding:4px 10px;border-radius:6px;background:var(--ink);color:#fff;font-size:.74rem;letter-spacing:.14em}
+.tee-label{letter-spacing:.2em}
+.tint .tee-no{box-shadow:0 0 0 3px var(--tint),0 0 0 5px var(--ink)}
+.on-dark .tee-sign,.band .tee-sign{color:var(--flag)}
+.on-dark .tee-no,.band .tee-no{background:var(--flag);color:var(--ink);box-shadow:0 0 0 3px var(--deep),0 0 0 5px var(--flag)}
+.on-dark .tee-meta,.band .tee-meta{background:rgba(255,255,255,.14)}
+@media (max-width:520px){.tee-meta{display:none}}
+
+/* hole-by-hole rail (home page) */
+.round-rail{position:fixed;left:max(10px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);z-index:800;display:none;--prog:0}
+@media (min-width:1360px){.round-rail{display:block}}
+.round-rail ol{list-style:none;margin:0;padding:10px 0;display:flex;flex-direction:column;gap:10px;position:relative}
+.round-rail ol::before{content:"";position:absolute;left:16px;top:22px;bottom:22px;width:4px;border-radius:4px;background:repeating-linear-gradient(180deg,#9ccf86 0 8px,#8cc276 8px 16px)}
+.round-rail ol::after{content:"";position:absolute;left:16px;top:22px;width:4px;height:calc((100% - 44px) * var(--prog));border-radius:4px;background:var(--fairway);transition:height .5s var(--ease)}
+.round-rail li{margin:0;position:relative;z-index:1}
+.round-rail a{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);min-height:36px}
+.round-rail .no{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 30%,#eef2ee 60%,#d5ddd7 100%);box-shadow:inset 0 0 0 1px rgba(16,37,27,.25),0 4px 10px -4px rgba(0,0,0,.35);font-family:var(--display);font-weight:800;font-size:1.05rem;transition:transform .35s var(--spring),background .2s}
+.round-rail .lbl{opacity:0;transform:translateX(-6px);pointer-events:none;background:var(--ink);color:#fff;font-size:.82rem;font-weight:600;padding:5px 10px;border-radius:6px;white-space:nowrap;transition:opacity .2s,transform .3s var(--spring)}
+.round-rail a:hover .lbl,.round-rail a:focus-visible .lbl{opacity:1;transform:none}
+.round-rail a:hover .no{transform:scale(1.12)}
+.round-rail a[aria-current] .no{background:var(--flag);transform:scale(1.18);box-shadow:0 0 0 3px var(--ink)}
+.round-rail a[aria-current] .no::after{content:"";position:absolute;left:24px;top:-14px;width:2px;height:20px;background:var(--ink)}
+.round-rail a[aria-current] .no::before{content:"";position:absolute;left:26px;top:-14px;border-left:14px solid var(--sc-red);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.is-home .site-header:not(.scrolled)~main .round-rail .lbl{color:#fff}
+
+/* home hero additions */
+.home-hero .media img{object-position:50% 55%}
+.home-hero::after{background:linear-gradient(180deg,rgba(4,16,10,.62) 0%,rgba(4,16,10,.18) 38%,rgba(4,16,10,.8) 100%),linear-gradient(90deg,rgba(4,16,10,.72),rgba(4,16,10,.05) 70%)}
+.hero-tee{display:inline-flex;align-items:center;gap:12px;margin:0 0 18px;font-size:.82rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:#f3f7f1;animation:fadeUp .9s var(--ease) both}
+.hero-tee .tee-no{background:var(--flag);color:var(--ink);box-shadow:0 0 0 3px rgba(4,16,10,.6),0 0 0 5px var(--flag)}
+.hero-pin{position:absolute;right:clamp(10px,6vw,90px);bottom:clamp(120px,15vw,190px);width:clamp(70px,8vw,120px);height:auto;z-index:0;filter:drop-shadow(0 10px 12px rgba(0,0,0,.35));animation:pinIn 1.2s .4s var(--spring) both}
+.hero-pin .pin-cloth{transform-origin:42px 44px;animation:pinWave 2.6s ease-in-out infinite alternate}
+@keyframes pinWave{0%{transform:skewY(-3deg) scaleX(.94)}100%{transform:skewY(3deg) scaleX(1.04)}}
+@keyframes pinIn{from{transform:translateY(-60px);opacity:0}}
+@media (max-width:979px){.hero-pin{display:none}}
+.tee-off{position:absolute;left:50%;bottom:clamp(116px,13vw,150px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;color:#fff;text-decoration:none;font-size:.78rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase;z-index:2}
+.tee-off:hover{color:var(--flag)}
+.tee-ball{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 35%,#e6ebe7 60%,#c3ccc6 100%);box-shadow:0 3px 6px rgba(0,0,0,.35);animation:teeBob 2.4s ease-in-out infinite}
+.tee-peg{width:14px;height:18px;background:linear-gradient(90deg,#d6a93b,#f2c230 50%,#c99a2e);clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);margin-bottom:8px}
+.tee-off.launch .tee-ball{animation:launch .55s cubic-bezier(.3,0,.7,1) forwards}
+@keyframes teeBob{50%{transform:translateY(-4px)}}
+@keyframes launch{to{transform:translate(120px,-420px) scale(.3);opacity:0}}
+@media (max-width:979px){.tee-off{display:none}}
+
+/* residency switch (segmented control built from radio buttons) */
+.res-switch{border:0;padding:0;margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.res-switch legend{float:left;margin-right:6px;font-weight:600;padding:0}
+.res-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.res-switch label{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:8px 18px;border-radius:999px;border:2px solid var(--ink);cursor:pointer;font-weight:600;background:var(--surface);transition:background-color .2s,color .2s,transform .3s var(--spring)}
+.res-switch label small{font-weight:400;opacity:.85}
+.res-switch label:hover{transform:translateY(-2px)}
+.res-switch input:checked+label{background:var(--ink);color:#fff}
+.res-switch input:checked+label::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--flag)}
+.res-switch input:focus-visible+label{outline:3px solid var(--focus);outline-offset:3px}
+
+/* scorecard look: blue header band, red rule, card-stock body, pencil prices */
+.scorecard-card{background:var(--card);border:2px solid var(--ink);box-shadow:8px 8px 0 var(--ink),0 30px 60px -36px rgba(11,42,28,.5)}
+.calc{grid-template-columns:1fr}
+@media (min-width:960px){.calc{grid-template-columns:1.25fr 1fr}}
+.calc-title{font-size:clamp(2rem,3.4vw,2.8rem)}
+.calc-row{display:flex;flex-wrap:wrap;gap:0 28px}
+.calc-out{background:var(--deep) repeating-linear-gradient(100deg,rgba(255,255,255,.035) 0 40px,transparent 40px 80px)}
+.calc-other{font-family:var(--pencil);font-size:1.2rem;color:var(--flag);margin:6px 0 0!important;min-height:1.5em}
+.sc-wrap{border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:6px 6px 0 var(--ink)}
+.sc-table caption{text-align:left;font-weight:600;font-size:1.05rem;padding:14px 16px 10px;color:var(--ink)}
+.sc-table th,.sc-table td{padding:11px 14px;border-top:1px solid #c8d1cb;border-left:1px solid #dde3df;text-align:left;vertical-align:middle}
+.sc-table tr>:first-child{border-left:0}
+.sc-table thead .sc-blue th{background:var(--sc-blue);color:#fff;border-top:0;font-weight:600;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase}
+.sc-table tbody tr:last-child>*{border-bottom:4px solid var(--sc-red)}
+.sc-table tbody th{font-weight:600}
+.sc-table .season{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:1.6rem;line-height:1;background:#eef3ee}
+.sc-table .season small{display:block;font-family:var(--body);font-weight:400;text-transform:none;font-size:.82rem;color:var(--muted);margin-top:4px}
+.sc-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.pencil{font-family:var(--pencil);font-weight:700;font-size:1.3rem;color:#1b2f8f;line-height:1}
+.sc-table tbody tr{transition:background-color .2s}
+.sc-table tbody tr:hover{background:#fff7d6}
+
+/* membership bag tags */
+.bagtags{display:grid;gap:28px 22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:36px}
+.bagtag{--tag:var(--fairway);position:relative;display:flex;flex-direction:column;gap:12px;background:var(--card);border-radius:22px 22px 26px 26px;padding:44px 24px 24px;border:2px solid var(--ink);box-shadow:0 0 0 6px var(--tag),0 28px 40px -28px rgba(11,42,28,.6);margin-top:18px;transform-origin:50% -18px;transition:transform .6s var(--spring),box-shadow .3s}
+.bagtag:hover,.bagtag:focus-within{transform:rotate(-1.6deg) translateY(-4px)}
+.bagtag.tag-sky{--tag:#3b82c4}.bagtag.tag-leather{--tag:#8a5a2b}.bagtag.tag-gold{--tag:#c99a2e}
+.tag-loop{position:absolute;left:50%;top:-30px;width:46px;height:54px;transform:translateX(-50%);border:6px solid var(--tag);border-bottom:0;border-radius:24px 24px 0 0}
+.bagtag::before{content:"";position:absolute;left:50%;top:14px;width:22px;height:22px;transform:translateX(-50%);border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 7px #c9cfca}
+.bagtag header{display:flex;align-items:center;gap:12px}
+.bagtag header img{width:38px;height:38px;padding:6px;border-radius:50%;background:var(--tint)}
+.bagtag h3{margin:0;font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:1.8rem;line-height:1}
+.tag-year{margin:0;font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.tag-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0}
+.tag-prices div{display:flex;flex-direction:column-reverse;background:var(--tint);border-radius:10px;padding:8px 12px}
+.tag-prices dt{font-size:.82rem;color:var(--muted);font-weight:600}
+.tag-prices dd{margin:0;font-family:var(--display);font-weight:800;font-size:2.3rem;line-height:1;font-variant-numeric:tabular-nums}
+.tag-jan{border:2px dashed #b9c4bd;border-radius:12px;padding:10px 12px}
+.tag-jan p{margin:0 0 6px;font-weight:600;font-size:.9rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag-jan p small{font-weight:400;color:var(--muted)}
+.tag-jan ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.tag-jan li{display:flex;justify-content:space-between;gap:10px;margin:0;padding:3px 8px;border-radius:6px;font-size:.92rem;transition:background-color .25s}
+.tag-jan li b{font-family:var(--pencil);font-weight:700;font-size:1.15rem;color:#1b2f8f}
+.tag-jan li.mine{background:#fff1b8}
+.tag-notes{margin:0;padding-left:1.1em;color:var(--muted);font-size:.93rem}
+.tag-buy{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+
+/* events board empty state */
+.board-empty{padding:18px 8px 8px;color:#d2ded6}
+.board-empty strong{color:#fff;font-size:1.15rem}
+.empty-flag{width:54px;height:54px;border-radius:50%;background:var(--flag);color:var(--ink);display:grid;place-items:center;margin:0 0 12px}
+.empty-flag svg{width:26px;height:26px}
+
+/* pro shop brand wall */
+.brand-wall{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.brand-wall li{margin:0}
+.brand-wall a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none;box-shadow:inset 0 0 0 1.5px var(--line);transition:background-color .2s,color .2s,transform .3s var(--spring)}
+.brand-wall a:hover{background:var(--ink);color:#fff;transform:translateY(-3px) rotate(-1deg)}
+
+/* footer: 19th hole */
+.nineteenth{display:block;font-family:var(--body);font-weight:600;font-size:.82rem;letter-spacing:.24em;color:var(--flag);margin-bottom:12px}
